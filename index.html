@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatório de Chamados — FinOps N3 | 10 a 15/07</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #10131A;
+    --surface: #1A1F2B;
+    --surface-2: #212838;
+    --line: #2B3245;
+    --text: #EDEEF3;
+    --text-muted: #8891A5;
+    --critical: #E5484D;
+    --critical-soft: rgba(229,72,77,0.15);
+    --warning: #F2A93B;
+    --warning-soft: rgba(242,169,59,0.15);
+    --resolved: #35C97D;
+    --resolved-soft: rgba(53,201,125,0.15);
+    --closed: #6D7EE0;
+    --closed-soft: rgba(109,126,224,0.15);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 500px at 85% -10%, rgba(229,72,77,0.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(109,126,224,0.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 28px;}
+
+  /* ---- Header ---- */
+  header{padding:64px 0 40px;}
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:'IBM Plex Mono', monospace; font-size:12px; letter-spacing:0.08em;
+    color:var(--critical); text-transform:uppercase; font-weight:600;
+    background:var(--critical-soft); border:1px solid rgba(229,72,77,0.35);
+    padding:6px 12px; border-radius:100px; margin-bottom:22px;
+  }
+  .eyebrow::before{content:""; width:7px; height:7px; border-radius:50%; background:var(--critical); box-shadow:0 0 0 4px var(--critical-soft);}
+  h1{
+    font-size:clamp(32px, 4.6vw, 54px); line-height:1.08; margin:0 0 18px; font-weight:700;
+    letter-spacing:-0.01em; max-width:820px;
+  }
+  h1 span{color:var(--text-muted); font-weight:500;}
+  .lede{font-size:17px; line-height:1.65; color:var(--text-muted); max-width:640px; margin:0;}
+  .meta-row{display:flex; gap:28px; flex-wrap:wrap; margin-top:28px; font-family:'IBM Plex Mono', monospace; font-size:12.5px; color:var(--text-muted);}
+  .meta-row b{color:var(--text); font-weight:600;}
+
+  /* ---- KPI grid ---- */
+  .kpi-grid{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin:36px 0 56px;
+  }
+  .kpi{
+    background:var(--surface); border:1px solid var(--line); border-radius:14px;
+    padding:22px 20px; position:relative; overflow:hidden;
+  }
+  .kpi::after{content:""; position:absolute; left:0; top:0; bottom:0; width:3px;}
+  .kpi.c-critical::after{background:var(--critical);}
+  .kpi.c-warning::after{background:var(--warning);}
+  .kpi.c-resolved::after{background:var(--resolved);}
+  .kpi.c-neutral::after{background:var(--closed);}
+  .kpi-value{font-family:'IBM Plex Mono', monospace; font-size:34px; font-weight:700; letter-spacing:-0.01em; line-height:1;}
+  .kpi.c-critical .kpi-value{color:var(--critical);}
+  .kpi.c-warning .kpi-value{color:var(--warning);}
+  .kpi.c-resolved .kpi-value{color:var(--resolved);}
+  .kpi.c-neutral .kpi-value{color:var(--closed);}
+  .kpi-label{font-size:12.5px; color:var(--text-muted); margin-top:10px; line-height:1.45;}
+
+  /* ---- Section ---- */
+  section{padding:44px 0;}
+  section + section{border-top:1px solid var(--line);}
+  .section-head{display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:22px; flex-wrap:wrap;}
+  .section-num{font-family:'IBM Plex Mono', monospace; color:var(--text-muted); font-size:12.5px; letter-spacing:0.08em;}
+  h2{font-size:23px; margin:4px 0 0; font-weight:700; letter-spacing:-0.01em;}
+  .section-sub{color:var(--text-muted); font-size:14.5px; max-width:640px; margin-top:8px; line-height:1.6;}
+
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:24px;}
+  .chart-box{position:relative; height:320px;}
+  .chart-box.short{height:230px;}
+
+  /* ---- Stacked bar chart (pure CSS) ---- */
+  .bars-chart{display:flex; gap:14px; height:260px;}
+  .bars-y-axis{display:flex; flex-direction:column; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--text-muted); padding-bottom:38px; text-align:right; width:20px;}
+  .bars-plot{flex:1; display:flex; align-items:flex-end; gap:16px; border-left:1px solid var(--line); padding-left:16px;}
+  .bar-col{flex:1; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end;}
+  .bar-stack{width:100%; max-width:52px; display:flex; flex-direction:column-reverse; border-radius:5px 5px 3px 3px; overflow:hidden;}
+  .bar-stack .seg{flex-shrink:0; width:100%;}
+  .bar-total{font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600; color:var(--text); margin-top:8px;}
+  .bar-label{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-muted); margin-top:2px;}
+
+  /* ---- Horizontal bar chart (pure CSS) ---- */
+  .hbar-chart{display:flex; flex-direction:column; gap:20px; justify-content:center; height:230px;}
+  .hbar-row{display:grid; grid-template-columns:90px 1fr 30px; align-items:center; gap:12px;}
+  .hbar-label{font-size:12.5px; color:var(--text-muted);}
+  .hbar-track{background:var(--surface-2); border-radius:6px; height:16px; overflow:hidden;}
+  .hbar-fill{height:100%; border-radius:6px;}
+  .hbar-value{font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; text-align:right;}
+
+  /* ---- Donut chart (pure CSS conic-gradient) ---- */
+  .donut-wrap{display:flex; align-items:center; gap:26px; height:230px;}
+  .donut{width:150px; height:150px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; position:relative;}
+  .donut-hole{width:96px; height:96px; border-radius:50%; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .donut-center-value{font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:19px;}
+  .donut-center-label{font-size:10px; color:var(--text-muted); margin-top:2px;}
+  .donut-legend{display:flex; flex-direction:column; gap:10px;}
+  .donut-legend .legend-item{font-size:12.5px;}
+
+  .two-col{display:grid; grid-template-columns:1.3fr 1fr; gap:16px;}
+  @media (max-width:760px){ .two-col{grid-template-columns:1fr;} .kpi-grid{grid-template-columns:1fr 1fr;} }
+
+  /* ---- Flow diagram ---- */
+  .flow{display:flex; align-items:stretch; gap:0; flex-wrap:wrap;}
+  .flow-step{
+    flex:1 1 150px; background:var(--surface-2); border:1px solid var(--line); border-radius:12px;
+    padding:16px; min-width:150px; position:relative;
+  }
+  .flow-step .tag{font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;}
+  .flow-step .title{font-weight:600; font-size:14.5px; margin-top:6px;}
+  .flow-step .desc{font-size:12.5px; color:var(--text-muted); margin-top:6px; line-height:1.5;}
+  .flow-arrow{display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:20px; padding:0 8px; flex:0 0 auto;}
+  .flow-step.hold{border-color:rgba(242,169,59,0.5); background:var(--warning-soft);}
+  .flow-step.hold .tag{color:var(--warning);}
+
+  /* ---- Status legend chips ---- */
+  .legend{display:flex; gap:18px; flex-wrap:wrap; margin-top:14px;}
+  .legend-item{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-muted);}
+  .dot{width:10px; height:10px; border-radius:3px;}
+
+  /* ---- Aging table ---- */
+  table{width:100%; border-collapse:collapse; font-size:13.5px;}
+  th{text-align:left; font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); font-weight:600; padding:10px 12px; border-bottom:1px solid var(--line);}
+  td{padding:12px; border-bottom:1px solid var(--line);}
+  tr:last-child td{border-bottom:none;}
+  .bar-track{background:var(--surface-2); border-radius:6px; height:8px; width:100%; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:6px;}
+
+  /* ---- Insights list ---- */
+  .insight-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media (max-width:760px){.insight-grid{grid-template-columns:1fr;}}
+  .insight{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px;}
+  .insight .idx{font-family:'IBM Plex Mono', monospace; color:var(--closed); font-size:12px; font-weight:700;}
+  .insight h3{font-size:15px; margin:8px 0 6px; font-weight:600;}
+  .insight p{font-size:13.5px; color:var(--text-muted); line-height:1.55; margin:0;}
+
+  footer{padding:36px 0 64px; color:var(--text-muted); font-size:12px; font-family:'IBM Plex Mono', monospace; border-top:1px solid var(--line);}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Relatório operacional — FinOps N3</div>
+    <h1>Chamados escalados para o FinOps <span>entre 10 e 15 de julho</span>: status, SLA e tempo de espera.</h1>
+    <p class="lede">Levantamento dos 83 chamados escalados para o time de FinOps (N3) no período de 10 a 15/07, com status atual, cumprimento de SLA e tempo de espera de cada chamado, com dados extraídos em 22/07.</p>
+    <div class="meta-row">
+      <div>Período analisado: <b>10 a 15 de julho de 2026</b></div>
+      <div>Dados extraídos em: <b>22 de julho de 2026</b></div>
+      <div>Base: <b>83 chamados</b> escalados para FinOps</div>
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="kpi c-critical">
+      <div class="kpi-value">83,1%</div>
+      <div class="kpi-label">dos chamados romperam o SLA de fechamento no período</div>
+    </div>
+    <div class="kpi c-warning">
+      <div class="kpi-value">67,5%</div>
+      <div class="kpi-label">ainda seguem em aberto hoje — 56 de 83 chamados</div>
+    </div>
+    <div class="kpi c-warning">
+      <div class="kpi-value">8,3 dias</div>
+      <div class="kpi-label">idade média dos chamados ainda em aberto</div>
+    </div>
+    <div class="kpi c-neutral">
+      <div class="kpi-value">11,5 dias</div>
+      <div class="kpi-label">é o chamado mais antigo ainda sem solução</div>
+    </div>
+  </div>
+
+  <section id="volume">
+    <div class="section-head">
+      <div>
+        <div class="section-num">01 — Volume &amp; backlog</div>
+        <h2>Chamados por dia, segmentados por status</h2>
+      </div>
+    </div>
+    <p class="section-sub">Cada barra representa um dia. Os segmentos mostram a quantidade de chamados em cada status naquele dia.</p>
+    <div class="card">
+      <div class="bars-chart">
+        <div class="bars-y-axis"><span>22</span><span>16</span><span>11</span><span>5</span><span>0</span></div>
+        <div class="bars-plot">
+          <!-- altura do bar-stack = total do dia / 22 (maior dia). segmentos usam flex-grow = valor bruto -->
+          <div class="bar-col">
+            <div class="bar-stack" style="height:77.3%">
+              <div class="seg" style="flex-grow:3; background:var(--closed)" title="Fechado: 3"></div>
+              <div class="seg" style="flex-grow:2; background:var(--resolved)" title="Solucionado: 2"></div>
+              <div class="seg" style="flex-grow:0; background:#D6862F" title="Pendente: 0"></div>
+              <div class="seg" style="flex-grow:12; background:var(--warning)" title="Aguardando outros: 12"></div>
+            </div>
+            <div class="bar-total">17</div><div class="bar-label">10/07</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stack" style="height:13.6%">
+              <div class="seg" style="flex-grow:2; background:var(--closed)" title="Fechado: 2"></div>
+              <div class="seg" style="flex-grow:1; background:var(--resolved)" title="Solucionado: 1"></div>
+              <div class="seg" style="flex-grow:0; background:#D6862F" title="Pendente: 0"></div>
+              <div class="seg" style="flex-grow:0; background:var(--warning)" title="Aguardando outros: 0"></div>
+            </div>
+            <div class="bar-total">3</div><div class="bar-label">11/07</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stack" style="height:9.1%">
+              <div class="seg" style="flex-grow:1; background:var(--closed)" title="Fechado: 1"></div>
+              <div class="seg" style="flex-grow:0; background:var(--resolved)" title="Solucionado: 0"></div>
+              <div class="seg" style="flex-grow:0; background:#D6862F" title="Pendente: 0"></div>
+              <div class="seg" style="flex-grow:1; background:var(--warning)" title="Aguardando outros: 1"></div>
+            </div>
+            <div class="bar-total">2</div><div class="bar-label">12/07</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stack" style="height:86.4%">
+              <div class="seg" style="flex-grow:4; background:var(--closed)" title="Fechado: 4"></div>
+              <div class="seg" style="flex-grow:3; background:var(--resolved)" title="Solucionado: 3"></div>
+              <div class="seg" style="flex-grow:0; background:#D6862F" title="Pendente: 0"></div>
+              <div class="seg" style="flex-grow:12; background:var(--warning)" title="Aguardando outros: 12"></div>
+            </div>
+            <div class="bar-total">19</div><div class="bar-label">13/07</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stack" style="height:90.9%">
+              <div class="seg" style="flex-grow:2; background:var(--closed)" title="Fechado: 2"></div>
+              <div class="seg" style="flex-grow:1; background:var(--resolved)" title="Solucionado: 1"></div>
+              <div class="seg" style="flex-grow:3; background:#D6862F" title="Pendente: 3"></div>
+              <div class="seg" style="flex-grow:14; background:var(--warning)" title="Aguardando outros: 14"></div>
+            </div>
+            <div class="bar-total">20</div><div class="bar-label">14/07</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-stack" style="height:100%">
+              <div class="seg" style="flex-grow:2; background:var(--closed)" title="Fechado: 2"></div>
+              <div class="seg" style="flex-grow:6; background:var(--resolved)" title="Solucionado: 6"></div>
+              <div class="seg" style="flex-grow:3; background:#D6862F" title="Pendente: 3"></div>
+              <div class="seg" style="flex-grow:11; background:var(--warning)" title="Aguardando outros: 11"></div>
+            </div>
+            <div class="bar-total">22</div><div class="bar-label">15/07</div>
+          </div>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:var(--warning)"></span>Aguardando outros (parado)</div>
+        <div class="legend-item"><span class="dot" style="background:#D6862F"></span>Pendente</div>
+        <div class="legend-item"><span class="dot" style="background:var(--resolved)"></span>Solucionado</div>
+        <div class="legend-item"><span class="dot" style="background:var(--closed)"></span>Fechado</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="fluxo">
+    <div class="section-head">
+      <div>
+        <div class="section-num">02 — Fluxo de escalonamento N1 → FinOps</div>
+        <h2>Como um chamado passa do N1 para o FinOps</h2>
+      </div>
+    </div>
+    <p class="section-sub">Quando o N1 escala um chamado para o FinOps, o ticket do cliente fica registrado como "pendência" no N1, e o SLA do N1 continua contando durante esse período.</p>
+    <div class="card">
+      <div class="flow">
+        <div class="flow-step">
+          <div class="tag">N1</div>
+          <div class="title">Chamado recebido</div>
+          <div class="desc">Analista de atendimento dá a primeira tratativa com o cliente.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step hold">
+          <div class="tag">N1 · pendência</div>
+          <div class="title">Escalado para FinOps</div>
+          <div class="desc">Precisa de reembolso manual, localização de transação etc. SLA do N1 <b>não é pausado</b>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="tag">FinOps</div>
+          <div class="title">Ticket associado criado</div>
+          <div class="desc">Status inicial: Novo → Aguardando atribuição.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="tag">FinOps</div>
+          <div class="title">Em atendimento</div>
+          <div class="desc">Analista se atribuiu e iniciou a execução.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="tag">FinOps</div>
+          <div class="title">Solucionado → Fechado</div>
+          <div class="desc">N1 volta a "em atendimento" para concluir com o cliente. Fecha automaticamente 3 dias após solucionado.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tempo-etapas">
+    <div class="section-head">
+      <div>
+        <div class="section-num">03 — Tempo por etapa do fluxo</div>
+        <h2>Quanto tempo os chamados passam em cada status</h2>
+      </div>
+    </div>
+    <p class="section-sub">A HubSpot registra o tempo acumulado que cada chamado passou em cada status do fluxo do FinOps. Os valores abaixo somam esse tempo para os 83 chamados do período — um mesmo chamado pode ter passado mais de uma vez por um status, e o valor "cumulative" já soma essas passagens.</p>
+    <div class="two-col">
+      <div class="card">
+        <div class="hbar-chart">
+          <div class="hbar-row">
+            <div class="hbar-label">Aguardando atribuição</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:100%; background:var(--critical)"></div></div>
+            <div class="hbar-value">32,3%</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">Novo</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:82%; background:var(--closed)"></div></div>
+            <div class="hbar-value">26,5%</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">Pendente</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:81%; background:#D6862F"></div></div>
+            <div class="hbar-value">26,1%</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">Aguardando Outros</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:47%; background:var(--warning)"></div></div>
+            <div class="hbar-value">15,2%</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Status</th><th>Chamados</th><th>Dias (méd.)</th><th>Dias (total)</th></tr></thead>
+          <tbody>
+            <tr><td>Aguardando atribuição</td><td class="mono">27</td><td class="mono">4,41</td><td class="mono">119,1</td></tr>
+            <tr><td>Novo</td><td class="mono">58</td><td class="mono">1,69</td><td class="mono">97,9</td></tr>
+            <tr><td>Pendente</td><td class="mono">25</td><td class="mono">3,85</td><td class="mono">96,2</td></tr>
+            <tr><td>Aguardando Outros</td><td class="mono">29</td><td class="mono">1,93</td><td class="mono">55,9</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="aging">
+    <div class="section-head">
+      <div>
+        <div class="section-num">04 — Idade dos chamados em aberto</div>
+        <h2>Tempo de espera dos 56 chamados em aberto</h2>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="hbar-chart">
+          <div class="hbar-row">
+            <div class="hbar-label">0 a 3 dias</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:0%; background:var(--resolved)"></div></div>
+            <div class="hbar-value">0</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">4 a 7 dias</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:46.7%; background:var(--warning)"></div></div>
+            <div class="hbar-value">14</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">8 a 10 dias</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:100%; background:var(--critical)"></div></div>
+            <div class="hbar-value">30</div>
+          </div>
+          <div class="hbar-row">
+            <div class="hbar-label">11 a 15 dias</div>
+            <div class="hbar-track"><div class="hbar-fill" style="width:40%; background:#B22A2F"></div></div>
+            <div class="hbar-value">12</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Faixa</th><th>Qtde</th><th>Distribuição</th></tr></thead>
+          <tbody>
+            <tr><td>0 a 3 dias</td><td class="mono">0</td><td><div class="bar-track"><div class="bar-fill" style="width:0%; background:var(--resolved)"></div></div></td></tr>
+            <tr><td>4 a 7 dias</td><td class="mono">14</td><td><div class="bar-track"><div class="bar-fill" style="width:25%; background:var(--warning)"></div></div></td></tr>
+            <tr><td>8 a 10 dias</td><td class="mono">30</td><td><div class="bar-track"><div class="bar-fill" style="width:54%; background:var(--critical)"></div></div></td></tr>
+            <tr><td>11 a 15 dias</td><td class="mono">12</td><td><div class="bar-track"><div class="bar-fill" style="width:21%; background:#B22A2F"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="section-head">
+      <div>
+        <div class="section-num">05 — Status atual da base</div>
+        <h2>Onde os 83 chamados estão hoje</h2>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="donut-wrap">
+          <div class="donut" style="background:conic-gradient(var(--warning) 0deg 216.9deg, var(--closed) 216.9deg 277.6deg, var(--resolved) 277.6deg 334deg, #D6862F 334deg 360deg)">
+            <div class="donut-hole"><div class="donut-center-value">83</div><div class="donut-center-label">chamados</div></div>
+          </div>
+          <div class="donut-legend">
+            <div class="legend-item"><span class="dot" style="background:var(--warning)"></span>Aguardando outros — 50 (60,2%)</div>
+            <div class="legend-item"><span class="dot" style="background:var(--closed)"></span>Fechado — 14 (16,9%)</div>
+            <div class="legend-item"><span class="dot" style="background:var(--resolved)"></span>Solucionado — 13 (15,7%)</div>
+            <div class="legend-item"><span class="dot" style="background:#D6862F"></span>Pendente — 6 (7,2%)</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="donut-wrap">
+          <div class="donut" style="background:conic-gradient(var(--critical) 0deg 299.3deg, var(--resolved) 299.3deg 347deg, var(--warning) 347deg 360deg)">
+            <div class="donut-hole"><div class="donut-center-value">83,1%</div><div class="donut-center-label">SLA vencido</div></div>
+          </div>
+          <div class="donut-legend">
+            <div class="legend-item"><span class="dot" style="background:var(--critical)"></span>SLA vencido — 69 (83,1%)</div>
+            <div class="legend-item"><span class="dot" style="background:var(--resolved)"></span>Concluído a tempo — 11 (13,3%)</div>
+            <div class="legend-item"><span class="dot" style="background:var(--warning)"></span>Concluído com atraso — 3 (3,6%)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="insights">
+    <div class="section-head">
+      <div>
+        <div class="section-num">06 — Dados complementares</div>
+        <h2>Pontos que podem complementar esta análise</h2>
+      </div>
+    </div>
+    <p class="section-sub">A planilha de 22/07 trouxe o tempo por status de cada chamado (seção 03). Os pontos abaixo ainda não estão cobertos pelos dados disponíveis.</p>
+    <div class="insight-grid">
+      <div class="insight">
+        <div class="idx">01</div>
+        <h3>Comparativo com período regular</h3>
+        <p>O mesmo relatório extraído para uma semana sem interrupções permitiria comparar o volume de 83 chamados em 6 dias com um volume de referência.</p>
+      </div>
+      <div class="insight">
+        <div class="idx">02</div>
+        <h3>Motivo da escalada</h3>
+        <p>Segmentar os chamados por tipo (reembolso manual, localização de transação, estorno, etc.) permitiria identificar qual demanda concentra o maior volume.</p>
+      </div>
+      <div class="insight">
+        <div class="idx">03</div>
+        <h3>SLA do N1</h3>
+        <p>O mesmo recorte extraído pela fila do N1 (além da fila do FinOps) mostraria a taxa de estouro de SLA no atendimento ao cliente durante o mesmo período.</p>
+      </div>
+      <div class="insight">
+        <div class="idx">04</div>
+        <h3>Valores financeiros associados</h3>
+        <p>Se disponíveis, valores de reembolsos pendentes e transações não localizadas permitiriam estimar o total em R$ associado aos chamados em aberto.</p>
+      </div>
+      <div class="insight">
+        <div class="idx">05</div>
+        <h3>Satisfação do cliente</h3>
+        <p>O cruzamento com dados de CSAT ou reclamações recebidas nesses tickets no período mostraria a percepção do cliente sobre o atraso no atendimento.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Fonte: exportações HubSpot — DadosFinops · Base de 83 chamados criados entre 10 e 15/07/2026, com status e SLA capturados em 22/07/2026 e tempo por status capturado em 23/07/2026.
+  </footer>
+</div>
+
+</body>
+</html>
